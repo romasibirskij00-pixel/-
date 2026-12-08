@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1115">
+  <title>Расписание — виджет</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --text: #eef2f8;
+      --muted: #9aa6bd;
+      --muted-2: #6f7c93;
+      --line: rgba(255, 255, 255, 0.08);
+      --accent: #7c9cff;
+      --green: #63d69b;
+      --warm: #f2c97d;
+      --free: #c9b8ff;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+    }
+    body {
+      font-family: "Segoe UI", "Inter", "SF Pro Display", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    /* Виджет занимает верх страницы. Пропорции зависят от ?shape= */
+    .widget {
+      width: 100vw;
+      padding: 3.6vw 4vw;
+      display: flex;
+      flex-direction: column;
+      gap: 2.2vw;
+      overflow: hidden;
+      background:
+        radial-gradient(60vw 30vw at 0% -10%, rgba(124, 156, 255, 0.20), transparent 65%),
+        radial-gradient(40vw 24vw at 100% 120%, rgba(99, 214, 155, 0.08), transparent 65%),
+        linear-gradient(180deg, #151a26 0%, #0f1115 100%);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+    }
+    body[data-shape="wide"] .widget { aspect-ratio: 2 / 1; }
+    body[data-shape="square"] .widget { aspect-ratio: 1 / 1; }
+    body[data-shape="tall"] .widget { aspect-ratio: 4 / 3; }
+
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 3vw;
+      font-size: 2.9vw;
+      line-height: 1.2;
+      flex: 0 0 auto;
+    }
+    .day {
+      min-width: 0;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .clock {
+      flex: 0 0 auto;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+    }
+
+    .content {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1.8vw;
+    }
+
+    .now {
+      flex: 0 0 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1vw;
+    }
+    .pill-row {
+      display: flex;
+      align-items: center;
+      gap: 2.2vw;
+      min-width: 0;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 1.4vw;
+      flex: 0 0 auto;
+      padding: 0.9vw 2.2vw;
+      border: 1px solid transparent;
+      border-radius: 999px;
+      font-size: 2.7vw;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      line-height: 1;
+    }
+    .pill::before {
+      content: "";
+      width: 1.6vw;
+      height: 1.6vw;
+      min-width: 5px;
+      min-height: 5px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.04);
+    }
+    .pill.live {
+      color: var(--green);
+      background: rgba(99, 214, 155, 0.14);
+      border-color: rgba(99, 214, 155, 0.28);
+    }
+    .pill.break {
+      color: var(--warm);
+      background: rgba(242, 201, 125, 0.12);
+      border-color: rgba(242, 201, 125, 0.26);
+    }
+    .pill.idle {
+      color: #b8c5dc;
+      background: rgba(184, 197, 220, 0.08);
+      border-color: rgba(184, 197, 220, 0.18);
+    }
+    .pill.free {
+      color: var(--free);
+      background: rgba(201, 184, 255, 0.10);
+      border-color: rgba(201, 184, 255, 0.22);
+    }
+    .hero-meta {
+      min-width: 0;
+      color: var(--muted);
+      font-size: 2.9vw;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hero-title {
+      margin: 0;
+      font-size: 6.2vw;
+      font-weight: 700;
+      line-height: 1.06;
+      letter-spacing: -0.02em;
+      color: #f4f7fd;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    body[data-shape="square"] .hero-title { font-size: 8vw; }
+    body[data-shape="tall"] .hero-title { font-size: 7.5vw; }
+    body[data-shape="square"] .hero-title,
+    body[data-shape="tall"] .hero-title {
+      white-space: normal;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+    }
+
+    .hero-sub {
+      color: var(--muted);
+      font-size: 3.2vw;
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .progress {
+      height: 1.4vw;
+      min-height: 4px;
+      margin-top: 0.6vw;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.07);
+      overflow: hidden;
+    }
+    .bar {
+      width: 0;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, #7c9cff, #a3bbff);
+      transition: width 0.4s ease;
+    }
+    .widget[data-status="live"] .bar { background: linear-gradient(90deg, #63d69b, #9be9c1); }
+    .widget[data-status="break"] .bar { background: linear-gradient(90deg, #f2c97d, #ffe1a3); }
+    .widget[data-status="free"] .bar { background: linear-gradient(90deg, #c9b8ff, #e3d9ff); }
+
+    .next {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      gap: 0.9vw;
+      padding-top: 0.9vw;
+      border-top: 1px solid var(--line);
+      overflow: hidden;
+    }
+    body[data-shape="square"] .next,
+    body[data-shape="tall"] .next {
+      gap: 0;
+    }
+    body[data-shape="square"] .next-item,
+    body[data-shape="tall"] .next-item {
+      flex: 1 1 0;
+      align-items: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    body[data-shape="square"] .next-item:last-child,
+    body[data-shape="tall"] .next-item:last-child {
+      border-bottom: 0;
+    }
+    .next-label {
+      flex: 0 0 auto;
+      color: var(--muted-2);
+      font-size: 2.6vw;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      line-height: 1.2;
+    }
+    .next-item {
+      display: flex;
+      align-items: baseline;
+      gap: 2vw;
+      min-width: 0;
+      font-size: 3.1vw;
+      line-height: 1.2;
+    }
+    .next-time {
+      flex: 0 0 auto;
+      color: var(--muted);
+      font-size: 2.9vw;
+      font-variant-numeric: tabular-nums;
+    }
+    .next-name {
+      min-width: 0;
+      color: #dbe3f2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .next-empty {
+      color: var(--muted-2);
+      font-size: 3vw;
+    }
+
+    noscript {
+      display: block;
+      padding: 12px 16px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <main class="widget" id="widget" data-status="idle">
+    <div class="top">
+      <div class="day" id="dayLabel">Загрузка…</div>
+      <div class="clock" id="clock">--:--</div>
+    </div>
+    <div class="content">
+      <section class="now">
+        <div class="pill-row">
+          <span class="pill idle" id="pill">Загрузка</span>
+          <span class="hero-meta" id="heroMeta"></span>
+        </div>
+        <h1 class="hero-title" id="heroTitle">Загрузка…</h1>
+        <div class="hero-sub" id="heroSub"></div>
+        <div class="progress"><div class="bar" id="progressBar"></div></div>
+      </section>
+      <section class="next" id="nextList" aria-label="Ближайшие уроки"></section>
+    </div>
+  </main>
+  <noscript>Для работы виджета нужен JavaScript.</noscript>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ============================================================
+      // ДАННЫЕ РАСПИСАНИЯ
+      // ВАЖНО: это копия данных из schedule-widget.html.
+      // Если меняете расписание — обновите оба файла.
+      // ============================================================
+
+      // Расписание звонков по группам дней
+      const BELL_SCHEDULES = {
+        default: {
+          label: 'Пн–Ср',
+          note: '',
+          bells: [
+            { n: 1, start: '08:15', end: '09:00' },
+            { n: 2, start: '09:05', end: '09:50' },
+            { n: 3, start: '10:05', end: '10:50' },
+            { n: 4, start: '11:00', end: '11:45' },
+            { n: 5, start: '12:00', end: '12:45' },
+            { n: 6, start: '12:50', end: '13:35' },
+            { n: 7, start: '13:40', end: '14:25' },
+            { n: 8, start: '14:30', end: '15:15' }
+          ]
+        },
+        thuFri: {
+          label: 'Чт–Пт',
+          note: '1 урок — классный час (20 мин). Перемены: 5 / 5 / 15 / 10 / 15 / 5 / 5 мин.',
+          bells: [
+            { n: 1, start: '08:15', end: '08:35', note: 'классный час' },
+            { n: 2, start: '08:40', end: '09:25' },
+            { n: 3, start: '09:30', end: '10:15' },
+            { n: 4, start: '10:30', end: '11:15' },
+            { n: 5, start: '11:25', end: '12:10' },
+            { n: 6, start: '12:25', end: '13:10' },
+            { n: 7, start: '13:15', end: '14:00' },
+            { n: 8, start: '14:05', end: '14:50' }
+          ]
+        },
+        saturday: {
+          label: 'Суббота',
+          note: 'Укороченные уроки по 40 минут, перемены по 5 минут.',
+          bells: [
+            { n: 1, start: '08:15', end: '08:55' },
+            { n: 2, start: '09:00', end: '09:40' },
+            { n: 3, start: '09:45', end: '10:25' },
+            { n: 4, start: '10:30', end: '11:10' },
+            { n: 5, start: '11:15', end: '11:55' },
+            { n: 6, start: '12:00', end: '12:40' },
+            { n: 7, start: '12:45', end: '13:25' }
+          ]
+        }
+      };
+
+      // Расписание уроков по дням недели (0 = Воскресенье, 1 = Понедельник, ...)
+      const WEEK_SCHEDULE = {
+        1: {
+          name: 'Понедельник',
+          bellKey: 'default',
+          lessons: [
+            'Кл. час / Разговоры о важном',
+            'Английский / Немецкий',
+            'Обществознание',
+            'Русский язык',
+            'Информатика',
+            'Литература',
+            'Физкультура',
+            'Инд. проект'
+          ]
+        },
+        2: {
+          name: 'Вторник',
+          bellKey: 'default',
+          lessons: [
+            'География',
+            'Геометрия',
+            'Физкультура',
+            'Литература',
+            'Английский / Немецкий',
+            'Проект'
+          ]
+        },
+        3: {
+          name: 'Среда',
+          bellKey: 'default',
+          lessons: [
+            'Алгебра',
+            'Вероятность',
+            'Русский язык',
+            'Биология',
+            'Физкультура',
+            'Физика',
+            'История'
+          ]
+        },
+        4: {
+          name: 'Четверг',
+          bellKey: 'thuFri',
+          lessons: [
+            'Геометрия',
+            'Математика (эл.)',
+            'Английский / Немецкий'
+          ]
+        },
+        5: {
+          name: 'Пятница',
+          bellKey: 'thuFri',
+          lessons: [
+            'Кл. час / Семьеведение',
+            'Алгебра',
+            'Обществознание',
+            'Обществознание',
+            'Физика',
+            'Биология'
+          ]
+        },
+        6: {
+          name: 'Суббота',
+          bellKey: 'saturday',
+          lessons: [
+            'Химия',
+            'Литература',
+            'ОБЗР',
+            'Русский язык (эл.)'
+          ]
+        },
+        0: { name: 'Воскресенье', bellKey: 'default', lessons: [] }
+      };
+
+      // ============================================================
+      // ЛОГИКА
+      // ============================================================
+
+      const params = new URLSearchParams(window.location.search);
+      const shapeMap = {
+        'wide': 'wide', '4x2': 'wide', '2x1': 'wide',
+        'square': 'square', '2x2': 'square', '1x1': 'square',
+        'tall': 'tall', '4x3': 'tall'
+      };
+      const shape = shapeMap[String(params.get('shape') || '').toLowerCase()] || 'wide';
+      document.body.dataset.shape = shape;
+
+      const NEXT_LIMIT = { wide: 2, tall: 3, square: 4 }[shape] || 2;
+
+      const WEEKDAYS_SHORT = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+      const MONTHS = [
+        'января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
+        'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'
+      ];
+
+      const el = {
+        widget: document.getElementById('widget'),
+        dayLabel: document.getElementById('dayLabel'),
+        clock: document.getElementById('clock'),
+        pill: document.getElementById('pill'),
+        heroMeta: document.getElementById('heroMeta'),
+        heroTitle: document.getElementById('heroTitle'),
+        heroSub: document.getElementById('heroSub'),
+        progressBar: document.getElementById('progressBar'),
+        nextList: document.getElementById('nextList')
+      };
+
+      function pad(n) {
+        return String(n).padStart(2, '0');
+      }
+
+      function timeToMinutes(t) {
+        const parts = String(t).split(':').map(Number);
+        return parts[0] * 60 + parts[1];
+      }
+
+      function formatDayLabel(date) {
+        return WEEKDAYS_SHORT[date.getDay()] + ' · ' + date.getDate() + ' ' + MONTHS[date.getMonth()];
+      }
+
+      function getDayData(dayIndex) {
+        return WEEK_SCHEDULE[dayIndex] || { name: 'День', bellKey: 'default', lessons: [] };
+      }
+
+      function getBellSchedule(dayIndex) {
+        const day = getDayData(dayIndex);
+        return BELL_SCHEDULES[day.bellKey] || BELL_SCHEDULES.default;
+      }
+
+      function getNow() {
+        const now = new Date();
+        const timeParam = params.get('time');
+        if (timeParam && /^\d{1,2}:\d{2}$/.test(timeParam)) {
+          const parts = timeParam.split(':').map(Number);
+          if (parts[0] >= 0 && parts[0] < 24 && parts[1] >= 0 && parts[1] < 60) {
+            now.setHours(parts[0], parts[1], 0, 0);
+          }
+        }
+        return now;
+      }
+
+      function getViewDayIndex(now) {
+        const dayParam = params.get('day');
+        if (dayParam !== null && dayParam !== '') {
+          const n = Number(dayParam);
+          if (Number.isInteger(n) && n >= 0 && n <= 6) return n;
+        }
+        return now.getDay();
+      }
+
+      function getDisplayDate(now, dayIndex) {
+        if (params.get('day') === null) return now;
+        const d = new Date(now);
+        const diff = (dayIndex - now.getDay() + 7) % 7;
+        d.setDate(d.getDate() + diff);
+        return d;
+      }
+
+      function getStatus(now, dayIndex) {
+        const day = getDayData(dayIndex);
+        const lessons = day.lessons || [];
+        const bells = getBellSchedule(dayIndex).bells || [];
+        const nowMin = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+
+        if (!lessons.length) {
+          return { kind: 'free', dayIndex, lessons, bells, nowMin };
+        }
+
+        const active = bells.slice(0, lessons.length);
+        if (!active.length) {
+          return { kind: 'free', dayIndex, lessons, bells, nowMin };
+        }
+
+        const firstStart = timeToMinutes(active[0].start);
+        if (nowMin < firstStart) {
+          return {
+            kind: 'before', dayIndex, index: 0, lesson: lessons[0],
+            bell: active[0], lessons, bells, nowMin, firstStart
+          };
+        }
+
+        for (let i = 0; i < active.length; i++) {
+          const bell = active[i];
+          const start = timeToMinutes(bell.start);
+          const end = timeToMinutes(bell.end);
+
+          if (nowMin >= start && nowMin < end) {
+            return {
+              kind: 'current', dayIndex, index: i, lesson: lessons[i],
+              bell, lessons, bells, nowMin, start, end
+            };
+          }
+
+          if (i < active.length - 1) {
+            const next = active[i + 1];
+            const nextStart = timeToMinutes(next.start);
+            if (nowMin >= end && nowMin < nextStart) {
+              return {
+                kind: 'break', dayIndex, index: i, nextIndex: i + 1,
+                lesson: lessons[i], nextLesson: lessons[i + 1],
+                bell, nextBell: next, lessons, bells, nowMin,
+                breakStart: end, breakEnd: nextStart
+              };
+            }
+          }
+        }
+
+        const lastIndex = active.length - 1;
+        return {
+          kind: 'after', dayIndex, index: lastIndex, lesson: lessons[lastIndex],
+          bell: active[lastIndex], lessons, bells, nowMin,
+          lastEnd: timeToMinutes(active[lastIndex].end)
+        };
+      }
+
+      function findNextLessonDay(fromDayIndex) {
+        for (let offset = 1; offset <= 7; offset++) {
+          const idx = (fromDayIndex + offset) % 7;
+          const day = getDayData(idx);
+          if (day.lessons && day.lessons.length) {
+            return { dayIndex: idx, day, bells: getBellSchedule(idx).bells };
+          }
+        }
+        return null;
+      }
+
+      function nextDayLabel(next, todayIndex) {
+        if (!next) return 'Далее';
+        if (next.dayIndex === (todayIndex + 1) % 7) return 'Завтра';
+        return WEEKDAYS_SHORT[next.dayIndex];
+      }
+
+      function buildTodayNext(status) {
+        const startIndex = status.kind === 'current' ? status.index + 1
+          : status.kind === 'break' ? status.nextIndex
+          : 0;
+        const items = [];
+
+        for (let i = startIndex; i < status.lessons.length && items.length < NEXT_LIMIT; i++) {
+          const bell = status.bells[i] || {};
+          items.push({ time: bell.start || '--:--', name: status.lessons[i] });
+        }
+
+        return { label: status.kind === 'before' ? 'Сегодня' : 'Далее', items };
+      }
+
+      function buildNextDayNext(status, todayIndex) {
+        const next = findNextLessonDay(status.dayIndex);
+        if (!next) return { label: 'Далее', items: [] };
+
+        const items = next.day.lessons.slice(0, NEXT_LIMIT).map((name, i) => ({
+          time: (next.bells[i] || {}).start || '--:--',
+          name
+        }));
+
+        return { label: nextDayLabel(next, todayIndex), items };
+      }
+
+      function renderNext(data) {
+        el.nextList.innerHTML = '';
+
+        const label = document.createElement('div');
+        label.className = 'next-label';
+        label.textContent = data.label;
+        el.nextList.appendChild(label);
+
+        if (!data.items.length) {
+          const empty = document.createElement('div');
+          empty.className = 'next-empty';
+          empty.textContent = 'Нет данных';
+          el.nextList.appendChild(empty);
+          return;
+        }
+
+        data.items.forEach(function (item) {
+          const row = document.createElement('div');
+          row.className = 'next-item';
+
+          const time = document.createElement('span');
+          time.className = 'next-time';
+          time.textContent = item.time;
+
+          const name = document.createElement('span');
+          name.className = 'next-name';
+          name.textContent = item.name;
+          name.title = item.name;
+
+          row.appendChild(time);
+          row.appendChild(name);
+          el.nextList.appendChild(row);
+        });
+      }
+
+      function render() {
+        const now = getNow();
+        const todayIndex = now.getDay();
+        const dayIndex = getViewDayIndex(now);
+        const displayDate = getDisplayDate(now, dayIndex);
+        const status = getStatus(now, dayIndex);
+
+        el.dayLabel.textContent = formatDayLabel(displayDate);
+        el.clock.textContent = pad(now.getHours()) + ':' + pad(now.getMinutes());
+
+        let pillText = 'Свободно';
+        let pillClass = 'free';
+        let meta = '';
+        let title = '';
+        let sub = '';
+        let progress = 0;
+        let nextData = null;
+
+        if (status.kind === 'current') {
+          const left = Math.max(0, Math.ceil(status.end - status.nowMin));
+          const total = Math.max(1, status.end - status.start);
+          progress = ((status.nowMin - status.start) / total) * 100;
+          pillText = 'Сейчас';
+          pillClass = 'live';
+          meta = status.bell.n + ' урок';
+          title = status.lesson;
+          sub = status.bell.start + '–' + status.bell.end + ' · осталось ' + left + ' мин';
+          nextData = buildTodayNext(status);
+          if (!nextData.items.length) nextData = buildNextDayNext(status, todayIndex);
+        } else if (status.kind === 'break') {
+          const left = Math.max(0, Math.ceil(status.breakEnd - status.nowMin));
+          const total = Math.max(1, status.breakEnd - status.breakStart);
+          progress = ((status.nowMin - status.breakStart) / total) * 100;
+          pillText = 'Перемена';
+          pillClass = 'break';
+          meta = 'После ' + status.bell.n + ' урока';
+          title = 'Перемена';
+          sub = 'до ' + status.nextBell.start + ' · ' + left + ' мин';
+          nextData = buildTodayNext(status);
+        } else if (status.kind === 'before') {
+          const left = Math.max(0, Math.ceil(status.firstStart - status.nowMin));
+          progress = 0;
+          pillText = 'До уроков';
+          pillClass = 'idle';
+          meta = '1 урок';
+          title = status.lesson;
+          sub = 'в ' + status.bell.start + ' · через ' + left + ' мин';
+          nextData = buildTodayNext(status);
+        } else if (status.kind === 'after') {
+          progress = 100;
+          pillText = 'Готово';
+          pillClass = 'idle';
+          meta = 'Уроки закончились';
+          title = 'Можно отдыхать';
+          sub = 'Последний: ' + status.lesson + ' · до ' + status.bell.end;
+          nextData = buildNextDayNext(status, todayIndex);
+        } else {
+          progress = 0;
+          pillText = 'Свободно';
+          pillClass = 'free';
+          meta = 'Уроков нет';
+          title = 'Сегодня уроков нет';
+          sub = 'Хорошего дня';
+          nextData = buildNextDayNext(status, todayIndex);
+        }
+
+        el.pill.textContent = pillText;
+        el.pill.className = 'pill ' + pillClass;
+        el.heroMeta.textContent = meta;
+        el.heroTitle.textContent = title;
+        el.heroSub.textContent = sub;
+        el.progressBar.style.width = Math.max(0, Math.min(100, progress)) + '%';
+        el.widget.dataset.status = pillClass;
+        renderNext(nextData);
+      }
+
+      try {
+        render();
+        window.setInterval(render, 15000);
+      } catch (error) {
+        el.dayLabel.textContent = 'Ошибка';
+        el.clock.textContent = '--:--';
+        el.pill.textContent = 'Ошибка';
+        el.pill.className = 'pill idle';
+        el.heroMeta.textContent = '';
+        el.heroTitle.textContent = 'Не удалось показать расписание';
+        el.heroSub.textContent = String(error && error.message ? error.message : error);
+        el.nextList.innerHTML = '';
+      }
+    })();
+  </script>
+</body>
+</html>
